@@ -1,0 +1,433 @@
+    {
+    "nodes": [
+        {
+        "parameters": {
+            "triggerTimes": {
+            "item": [
+                {
+                "hour": 0
+                }
+            ]
+            }
+        },
+        "name": "Cron Trigger",
+        "type": "n8n-nodes-base.cron",
+        "typeVersion": 1,
+        "position": [
+            272,
+            -16
+        ],
+        "id": "d3105abc-f04d-470f-aa81-69dd7623b3fc"
+        },
+        {
+        "parameters": {
+            "url": "http://api.scraperapi.com?api_key=API_KEY&url=https://www.daft.ie/property-for-rent/dublin-15-dublin?sort=publishDateDesc&render=true&country_code=ie&premium_proxy=true",
+            "options": {}
+        },
+        "name": "Fetch Daft.ie (Page 1)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4,
+        "position": [
+            528,
+            -16
+        ],
+        "id": "54e7a868-ff0c-408b-b172-86329798b075"
+        },
+        {
+        "parameters": {
+            "operation": "extractHtmlContent",
+            "extractionValues": {
+            "values": [
+                {
+                "key": "propertyUrl",
+                "cssSelector": "li[data-testid^=result-] a",
+                "returnValue": "attribute",
+                "attribute": "href",
+                "returnArray": true
+                },
+                {
+                "key": "allText",
+                "cssSelector": "li[data-testid^=result-]",
+                "returnArray": true
+                }
+            ]
+            },
+            "options": {}
+        },
+        "name": "Extract",
+        "type": "n8n-nodes-base.html",
+        "typeVersion": 1,
+        "position": [
+            784,
+            -16
+        ],
+        "id": "6f431075-90de-42ba-b469-8b839711151c"
+        },
+        {
+        "parameters": {
+            "functionCode": "// Grab the arrays from the previous node\nconst urls = $json.propertyUrl || [];\nconst texts = $json.allText || [];\n\n// Make sure both arrays have the same length\nconst length = Math.min(urls.length, texts.length);\n\nconst out = [];\n\nfor (let i = 0; i < length; i++) {\n  const url = urls[i]?.trim() || '';\n  const text = texts[i] || '';\n\n  out.push({\n    json: {\n      propertyUrl: url.startsWith('http') ? url : 'https://www.daft.ie' + url,\n      title: (text.split('€')[0] || '').trim(),\n      price: (text.match(/€[\\d,]+(?: per month)?/i) || [''])[0],\n      beds: (text.match(/\\d+\\s*Bed/i) || [''])[0],\n      baths: (text.match(/\\d+\\s*Bath/i) || [''])[0],\n      addedAt: new Date().toISOString().slice(0, 10)\n    }\n  });\n}\n\nreturn out;\n"
+        },
+        "name": "Parse Listings",
+        "type": "n8n-nodes-base.function",
+        "typeVersion": 1,
+        "position": [
+            976,
+            -16
+        ],
+        "id": "971149d4-df12-4eb6-a10f-823c8e25c840"
+        },
+        {
+        "parameters": {
+            "operation": "append",
+            "documentId": {
+            "__rl": true,
+            "value": "SPREADSHEET_ID",
+            "mode": "list",
+            "cachedResultName": "DAFT SHEET",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit?usp=drivesdk"
+            },
+            "sheetName": {
+            "__rl": true,
+            "value": "gid=0",
+            "mode": "list",
+            "cachedResultName": "Sheet1",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit#gid=0"
+            },
+            "columns": {
+            "mappingMode": "autoMapInputData",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [
+                {
+                "id": "propertyUrl",
+                "displayName": "propertyUrl",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "title",
+                "displayName": "title",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "price",
+                "displayName": "price",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "beds",
+                "displayName": "beds",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "baths",
+                "displayName": "baths",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "addedAt",
+                "displayName": "addedAt",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+            },
+            "options": {}
+        },
+        "name": "Check If Exists",
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4,
+        "position": [
+            1232,
+            -16
+        ],
+        "id": "1a8b9922-c989-4267-8d5b-74fd7574704f",
+        "credentials": {
+            "googleSheetsOAuth2Api": {
+            "id": "GiRXLUuDuxhv5VOs",
+            "name": "Google Sheets account"
+            }
+        }
+        },
+        {
+        "parameters": {
+            "conditions": {
+            "number": [],
+            "boolean": [],
+            "string": [
+                {
+                "value1": "={{$json}}",
+                "operation": "isEmpty"
+                }
+            ]
+            }
+        },
+        "name": "IF Not Existing",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 1,
+        "position": [
+            1472,
+            -16
+        ],
+        "id": "1fc51f4d-71af-4dcc-b662-44b12c6350b7"
+        },
+        {
+        "parameters": {
+            "operation": "append",
+            "documentId": {
+            "__rl": true,
+            "value": "16VoApZwz5WjQ5Z_Gccs4S2HRsTdtvtO-v6RCw2yxbXg",
+            "mode": "list",
+            "cachedResultName": "DAFT SHEET",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16VoApZwz5WjQ5Z_Gccs4S2HRsTdtvtO-v6RCw2yxbXg/edit?usp=drivesdk"
+            },
+            "sheetName": {
+            "__rl": true,
+            "value": "gid=0",
+            "mode": "list",
+            "cachedResultName": "Sheet1",
+            "cachedResultUrl": "https://docs.google.com/spreadsheets/d/16VoApZwz5WjQ5Z_Gccs4S2HRsTdtvtO-v6RCw2yxbXg/edit#gid=0"
+            },
+            "columns": {
+            "mappingMode": "autoMapInputData",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [
+                {
+                "id": "propertyUrl",
+                "displayName": "propertyUrl",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "title",
+                "displayName": "title",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "price",
+                "displayName": "price",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "beds",
+                "displayName": "beds",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "baths",
+                "displayName": "baths",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                },
+                {
+                "id": "addedAt",
+                "displayName": "addedAt",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+                }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+            },
+            "options": {}
+        },
+        "name": "Append New Listing",
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4,
+        "position": [
+            1728,
+            -16
+        ],
+        "id": "911b2d78-b76f-4cb1-b96f-f4b473d097a9",
+        "credentials": {
+            "googleSheetsOAuth2Api": {
+            "name": "Google Sheets account"
+            }
+        }
+        },
+        {
+        "parameters": {
+            "fromEmail": "daftAutomater@n8n.io",
+            "toEmail": "YOUR_EMAIL@example.com",
+            "subject": "DAFT AUTOMATER",
+            "emailFormat": "text",
+            "text": "={{$json.aggregatedProperties}}",
+            "options": {}
+        },
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 2.1,
+        "position": [
+            2224,
+            -16
+        ],
+        "id": "6099c8a4-37f8-4e2b-a2bb-927b9d1e7f5a",
+        "name": "Send email",
+        "webhookId": "da828334-ca4d-43f0-8363-0608a276eba0",
+        "credentials": {
+            "smtp": {
+            "id": "S3TOSmCQ7zaXFE7d",
+            "name": "SMTP account"
+            }
+        }
+        },
+        {
+        "parameters": {
+            "jsCode": "const items = $input.all()\nlet messageText = \"Hello,newly listed properties on daft:\";\nitems.forEach((i, idx) => {\n    messageText += `${idx+1}. ${i.json.title} - ${i.json.beds} / ${i.json.baths} - ${i.json.price} - ${i.json.propertyUrl}\\n`;\n});\nmessageText += \"Thank you.\";\n\n\nreturn [{ json: { aggregatedProperties: messageText } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+            1936,
+            -16
+        ],
+        "id": "8672bf36-9a91-4c3b-a4ce-89ddb0526352",
+        "name": "Generate Message"
+        }
+    ],
+    "connections": {
+        "Cron Trigger": {
+        "main": [
+            [
+            {
+                "node": "Fetch Daft.ie (Page 1)",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        },
+        "Fetch Daft.ie (Page 1)": {
+        "main": [
+            [
+            {
+                "node": "Extract",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        },
+        "Extract": {
+        "main": [
+            [
+            {
+                "node": "Parse Listings",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        },
+        "Parse Listings": {
+        "main": [
+            [
+            {
+                "node": "Check If Exists",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        },
+        "Check If Exists": {
+        "main": [
+            [
+            {
+                "node": "IF Not Existing",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        },
+        "IF Not Existing": {
+        "main": [
+            [
+            {
+                "node": "Append New Listing",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        },
+        "Append New Listing": {
+        "main": [
+            [
+            {
+                "node": "Generate Message",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        },
+        "Send email": {
+        "main": [
+            []
+        ]
+        },
+        "Generate Message": {
+        "main": [
+            [
+            {
+                "node": "Send email",
+                "type": "main",
+                "index": 0
+            }
+            ]
+        ]
+        }
+    },
+    "pinData": {},
+    "meta": {
+        "templateCredsSetupCompleted": true,
+        "instanceId": "855cb7cc56e6d4181fba23de94a590d7434a8dac895db22617f319bb92ee2143"
+    }
+    }
